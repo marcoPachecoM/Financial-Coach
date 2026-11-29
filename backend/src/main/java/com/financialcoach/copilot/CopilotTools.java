@@ -115,7 +115,8 @@ class CopilotTools {
                     required = false) LocalDate endDate,
             @ToolParam(description = "Text contained in the merchant name or category, e.g. uber. Omit to match all.",
                     required = false) String text,
-            @ToolParam(description = "Exact category group, e.g. Entertainment. Omit for all groups.",
+            @ToolParam(description = "Exact category group (e.g. Car, Food, Household, Utilities, Travel, "
+                    + "Entertainment, Shopping, Services, Health). Omit for all groups.",
                     required = false) String categoryGroup,
             @ToolParam(description = "Exact tag, e.g. trip-cancun (with or without #). Omit for any tag.",
                     required = false) String tag) {

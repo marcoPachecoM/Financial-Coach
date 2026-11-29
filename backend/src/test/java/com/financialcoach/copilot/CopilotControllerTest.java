@@ -147,6 +147,23 @@ class CopilotControllerTest extends ApiIntegrationTest {
     }
 
     @Test
+    void aFailedMessageIsNotLeftInTheConversationHistory() throws Exception {
+        UUID conversation = UUID.randomUUID();
+        when(chatModel.call(any(Prompt.class)))
+                .thenThrow(new RuntimeException("Failed to generate content", new RuntimeException("503 UNAVAILABLE")))
+                .thenAnswer(invocation -> answer("You spent $10.00."));
+
+        mvc.perform(chat(alice, aliceAccount, "How much on gas?", conversation))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(chat(alice, aliceAccount, "What do I spend the most on?", conversation))
+                .andExpect(status().isOk());
+
+        assertThat(texts(lastPrompt(2)))
+                .contains("What do I spend the most on?")
+                .doesNotContain("How much on gas?");
+    }
+
+    @Test
     void withoutConversationIdEachMessageStandsAlone() throws Exception {
         mvc.perform(chat(alice, aliceAccount, "How much in September?", null)).andExpect(status().isOk());
         mvc.perform(chat(alice, aliceAccount, "And in August?", null)).andExpect(status().isOk());
