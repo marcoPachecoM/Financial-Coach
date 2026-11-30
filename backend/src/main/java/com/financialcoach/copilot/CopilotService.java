@@ -2,6 +2,7 @@ package com.financialcoach.copilot;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -11,8 +12,9 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,8 @@ public class CopilotService {
             - Transactions can have tags (labels like trip-cancun or work). When the user mentions a
               tag (#work) or a trip, event or project, filter by tag; if unsure of its name, call
               spendingByTag first. For a tag, omit the dates unless the user gives a period.
+            - Merchant names and categories may be in Spanish or English. If a search by word finds
+              nothing, try at most one broader term or the relevant category group, then answer.
             - Earlier messages of the conversation may be included: use them to understand follow-up
               questions ("and in August?"), but get the numbers again from the tools.
             """;
@@ -64,7 +68,7 @@ public class CopilotService {
                     + "search transactions by merchant or tag, spending by tag, your budget and your recurring charges.";
 
     private final ChatClient chatClient;
-    private final MessageChatMemoryAdvisor memoryAdvisor;
+    private final ChatMemory chatMemory;
     private final TransactionStatistics statistics;
     private final RecurringReport recurringReport;
     private final AccountService accountService;
@@ -76,7 +80,7 @@ public class CopilotService {
             AccountService accountService, CategoryBudgetService categoryBudgetService, Clock clock,
             CopilotProperties properties, ChatMemory chatMemory) {
         this.chatClient = chatClient;
-        this.memoryAdvisor = MessageChatMemoryAdvisor.builder(chatMemory).build();
+        this.chatMemory = chatMemory;
         this.statistics = statistics;
         this.recurringReport = recurringReport;
         this.accountService = accountService;
@@ -131,6 +135,7 @@ public class CopilotService {
                     "The copilot returned no answer. Try again or rephrase the question.");
         }
         String answer = chatAnswer.getResult().getOutput().getText();
+        remember(userId, request, answer);
         logUsage(userId, request, model, usage, "ok");
 
         return new ChatResponseRecord(answer, properties.provider(), model, usage);
@@ -147,7 +152,7 @@ public class CopilotService {
 
         TokenUsageAdvisor usageAdvisor = new TokenUsageAdvisor();
         AtomicReference<String> model = new AtomicReference<>();
-        AtomicBoolean answered = new AtomicBoolean();
+        StringBuilder answer = new StringBuilder();
         // Exactly one usage line per message: the stream can end (ok, empty, failed) and be
         // cancelled around the same time, from different threads.
         AtomicBoolean logged = new AtomicBoolean();
@@ -165,15 +170,16 @@ public class CopilotService {
                 })
                 .map(CopilotService::textOf)
                 .filter(text -> !text.isEmpty())
-                .doOnNext(text -> answered.set(true))
+                .doOnNext(answer::append)
                 .map(ChatStreamEvents::delta);
 
         Flux<ServerSentEvent<Object>> end = Flux.defer(() -> {
-            if (!answered.get()) {
+            if (answer.isEmpty()) {
                 logOnce.accept("empty");
                 return Flux.just(ChatStreamEvents.error("COPILOT_EMPTY_RESPONSE",
                         "The copilot returned no answer. Try again or rephrase the question."));
             }
+            remember(userId, request, answer.toString());
             logOnce.accept("ok");
             return Flux.just(ChatStreamEvents.done(properties.provider(), model.get(), usageAdvisor.usage()));
         });
@@ -216,15 +222,24 @@ public class CopilotService {
         CopilotTools tools = new CopilotTools(statistics, recurringReport, accountService, categoryBudgetService,
                 clock, userId, request.accountId());
         ChatClient.ChatClientRequestSpec prompt = chatClient.prompt()
-                .system(SYSTEM_PROMPT.formatted(LocalDate.now(clock), properties.amountFormat()))
-                .user(request.message())
+                .system(SYSTEM_PROMPT.formatted(LocalDate.now(clock), properties.amountFormat()));
+        if (request.conversationId() != null) {
+            prompt = prompt.messages(chatMemory.get(conversationKey(userId, request)));
+        }
+        return prompt.user(request.message())
                 .tools(tools)
                 .advisors(usageAdvisor, new LlmCallLimitAdvisor(properties.maxLlmCalls()));
+    }
+
+    /**
+     * Stores the turn only once it has an answer, so a failed or cancelled question is not left in
+     * the conversation history to be answered along with the next message.
+     */
+    private void remember(UUID userId, ChatRequestRecord request, String answer) {
         if (request.conversationId() != null) {
-            String conversation = conversationKey(userId, request);
-            prompt = prompt.advisors(a -> a.advisors(memoryAdvisor).param(ChatMemory.CONVERSATION_ID, conversation));
+            chatMemory.add(conversationKey(userId, request),
+                    List.of(new UserMessage(request.message()), new AssistantMessage(answer)));
         }
-        return prompt;
     }
 
     /** Text of a streamed chunk; chunks with only metadata or a tool call have none. */

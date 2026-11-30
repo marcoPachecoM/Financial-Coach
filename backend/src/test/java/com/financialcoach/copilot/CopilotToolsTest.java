@@ -82,9 +82,14 @@ class CopilotToolsTest extends ApiIntegrationTest {
     }
 
     @Test
-    void searchFiltersByCategoryGroupAndCategoryText() {
+    void searchFiltersByCategoryGroupCategoryAndNotesText() {
+        jdbc.update("UPDATE transactions SET notes = 'Refaccion bomba de agua' WHERE name = 'Uber'");
+
         assertThat(tools.searchTransactions(SEP_1, SEP_30, null, "entertainment", null)).startsWith("2 matches.");
         assertThat(tools.searchTransactions(SEP_1, SEP_30, "stream", null, null)).startsWith("1 matches.").contains("Netflix");
+        assertThat(tools.searchTransactions(null, null, "REFACCION", null, null))
+                .startsWith("1 matches. Expenses: 80.00 (1).")
+                .contains("Uber");
     }
 
     @Test

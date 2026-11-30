@@ -141,6 +141,24 @@ class CopilotStreamTest extends ApiIntegrationTest {
     }
 
     @Test
+    void aFailedStreamIsNotLeftInTheConversationHistory() throws Exception {
+        UUID conversation = UUID.randomUUID();
+        when(chatModel.stream(any(Prompt.class)))
+                .thenReturn(Flux.error(new LlmCallLimitAdvisor.LimitExceededException(5)))
+                .thenAnswer(invocation -> Flux.just(chunk("Ok.", null)));
+
+        assertThat(stream(alice, conversation)).contains("\"code\":\"COPILOT_CALL_LIMIT\"");
+        stream(alice, conversation);
+
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, org.mockito.Mockito.times(2)).stream(prompts.capture());
+        List<String> secondCall = prompts.getValue().getInstructions().stream()
+                .filter(m -> !(m instanceof org.springframework.ai.chat.messages.SystemMessage))
+                .map(Message::getText).toList();
+        assertThat(secondCall).containsExactly("How much?");
+    }
+
+    @Test
     @ExtendWith(OutputCaptureExtension.class)
     void aStreamCutShortByTheClientStillLogsItsTokens(CapturedOutput output) {
         // take(1) cancels after the first piece, like a browser that closes the connection.

@@ -104,8 +104,8 @@ class CopilotTools {
     }
 
     @Tool(description = """
-            Finds transactions by merchant or category text, category group and/or tag, between two
-            dates (inclusive) or over the whole history when both dates are omitted. Returns the
+            Finds transactions by merchant, category or notes text, category group and/or tag, between
+            two dates (inclusive) or over the whole history when both dates are omitted. Returns the
             totals of all matches and the newest 20 of them, with their tags. Use it for questions
             about a merchant (e.g. "Uber"), a tag (e.g. "trip-cancun", "#work") or to list transactions.""")
     String searchTransactions(
@@ -113,9 +113,12 @@ class CopilotTools {
                     required = false) LocalDate startDate,
             @ToolParam(description = "End date (inclusive), yyyy-MM-dd. Omit both dates for the whole history.",
                     required = false) LocalDate endDate,
-            @ToolParam(description = "Text contained in the merchant name or category, e.g. uber. Omit to match all.",
+            @ToolParam(description = "Text contained in the merchant name, category or notes, e.g. uber. Omit to match all.",
                     required = false) String text,
-            @ToolParam(description = "Exact category group, e.g. Entertainment. Omit for all groups.",
+            @ToolParam(description = "Exact category group (Utilities, Others, Household, Entertainment, Services, "
+                    + "Electronics, Food, Education, Pet, Employer, Travel, Health, Snacks, Drink, Shopping, Personal, "
+                    + "House, Bebida, Other, Higiene personal, Gift, Car, Aseo personal, Currencies, Home, Salary). "
+                    + "Omit for all groups.",
                     required = false) String categoryGroup,
             @ToolParam(description = "Exact tag, e.g. trip-cancun (with or without #). Omit for any tag.",
                     required = false) String tag) {
