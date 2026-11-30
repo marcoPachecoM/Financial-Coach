@@ -234,14 +234,16 @@ interface TransactionRepository extends JpaRepository<Transaction, UUID> {
 
     /**
      * Search filters of the copilot: {@code pattern} is a lower-case LIKE pattern matched against the
-     * name and the category ("%" matches everything); {@code groups} are the category groups allowed.
+     * name, category and notes ("%" matches everything); {@code groups} are the category groups allowed.
      */
     @Query("""
             select t from Transaction t
             where t.userId = :userId and t.accountId = :accountId
               and t.occurredAt >= :from and t.occurredAt < :to
               and t.categoryGroup in :groups
-              and (lower(t.name) like :pattern escape '\\' or lower(coalesce(t.category, '')) like :pattern escape '\\')
+              and (lower(t.name) like :pattern escape '\\'
+                   or lower(coalesce(t.category, '')) like :pattern escape '\\'
+                   or lower(coalesce(t.notes, '')) like :pattern escape '\\')
               and (:anyTag = true or exists (select 1 from t.tags g where lower(g.name) = :tagKey))
             """)
     List<Transaction> search(@Param("userId") UUID userId, @Param("accountId") UUID accountId,
@@ -257,7 +259,9 @@ interface TransactionRepository extends JpaRepository<Transaction, UUID> {
             where t.userId = :userId and t.accountId = :accountId
               and t.occurredAt >= :from and t.occurredAt < :to
               and t.categoryGroup in :groups
-              and (lower(t.name) like :pattern escape '\\' or lower(coalesce(t.category, '')) like :pattern escape '\\')
+              and (lower(t.name) like :pattern escape '\\'
+                   or lower(coalesce(t.category, '')) like :pattern escape '\\'
+                   or lower(coalesce(t.notes, '')) like :pattern escape '\\')
               and (:anyTag = true or exists (select 1 from t.tags g where lower(g.name) = :tagKey))
             group by t.type
             """)

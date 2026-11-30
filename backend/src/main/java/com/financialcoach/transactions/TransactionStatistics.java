@@ -88,7 +88,7 @@ public class TransactionStatistics {
     }
 
     /**
-     * Transactions whose name or category contains {@code text} (case-insensitive) and, when
+     * Transactions whose name, category or notes contain {@code text} (case-insensitive) and, when
      * given, of {@code categoryGroup} and carrying {@code tag} (compared like tag names: case,
      * spaces and a leading "#" do not matter). Totals cover every match; only the newest
      * {@code limit} rows are returned. A null or blank {@code text} or {@code tag} matches all.
