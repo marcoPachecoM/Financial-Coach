@@ -182,7 +182,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({ isOpen, onClose, onImp
                 ))}
               </div>
               <p className="mt-2 text-slate-500">
-                Date as <span className="font-mono">yyyy-MM-dd HH:mm:ss</span>. The sign of Amount is ignored: Type decides it.{' '}
+                Date as <span className="font-mono">yyyy-MM-dd HH:mm[:ss]</span> or{' '}
+                <span className="font-mono">dd/MM/yy(yy) HH:mm[:ss]</span> /{' '}
+                <span className="font-mono">h:mm[:ss] a.m./p.m.</span> (day/month/year). The sign of Amount is ignored: Type decides it.{' '}
                 <span className="font-mono">Category Group</span> must be one of the 26 groups (empty or Other = automatic);{' '}
                 <span className="font-mono">Category</span> is free text. Optional last column{' '}
                 <span className="font-mono">Tags</span>, separated by <span className="font-mono">;</span>. UTF-8, up to 1 MB.
