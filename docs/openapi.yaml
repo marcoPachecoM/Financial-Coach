@@ -2342,10 +2342,11 @@ components:
           description: Mapped to `TransactionType` (Expense → EXPENSE, Income → INCOME).
         Date:
           type: string
-          pattern: '^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}:\d{2}$'
           description: |
-            Datetime without timezone, `yyyy-MM-dd HH:mm:ss` (1 or 2 digits for the hour, space separator).
-            Becomes the transaction `datetime` (the space is replaced by `T`).
+            Datetime without timezone, in either `yyyy-MM-dd HH:mm[:ss]` (24-hour) or
+            `dd/MM/yyyy` / `dd/MM/yy` (day/month/year) with 24-hour `HH:mm[:ss]` or 12-hour
+            `h:mm[:ss] a.m./p.m.` (`a.m.`/`p.m.`, `a. m.`/`p. m.` or `AM`/`PM`; extra spaces allowed,
+            seconds optional and default to `00`). Becomes the transaction `datetime`.
           example: "2026-01-02 13:35:00"
         Time:
           type: [string, "null"]

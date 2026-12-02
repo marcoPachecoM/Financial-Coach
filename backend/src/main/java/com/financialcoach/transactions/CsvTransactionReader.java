@@ -45,8 +45,21 @@ final class CsvTransactionReader {
     /** Caps the response size when a whole file is wrong; the detail still gives the total. */
     static final int MAX_REPORTED_ERRORS = 100;
 
-    private static final DateTimeFormatter DATE_FORMAT =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd H:mm:ss").withResolverStyle(ResolverStyle.STRICT);
+    private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
+            strict("uuuu-MM-dd H:mm[:ss]"),
+            strict("d/M/uuuu H:mm[:ss]"),
+            strict("d/M/uu H:mm[:ss]"),
+            strict("d/M/uuuu h:mm[:ss] a"),
+            strict("d/M/uu h:mm[:ss] a"));
+
+    /** Collapses repeated spaces, including NBSP and narrow NBSP inserted by spreadsheets. */
+    private static final Pattern WHITESPACE = Pattern.compile("[\\s\\u00A0\\u202F]+");
+    /** Matches trailing "a.m.", "a. m.", "am", "p.m.", "p. m.", "pm" (case-insensitive). */
+    private static final Pattern MERIDIEM = Pattern.compile("(?i)\\s+([ap])(?:\\.\\s*m\\.|m)$");
+
+    private static DateTimeFormatter strict(String pattern) {
+        return DateTimeFormatter.ofPattern(pattern, Locale.US).withResolverStyle(ResolverStyle.STRICT);
+    }
 
     private static final Pattern SIGNED_AMOUNT = Pattern.compile(Money.SIGNED_PATTERN);
 
@@ -191,11 +204,24 @@ final class CsvTransactionReader {
         if (value.isEmpty()) {
             return fail(row, "Date", "Date is required.", errors);
         }
-        try {
-            return LocalDateTime.parse(value, DATE_FORMAT);
-        } catch (DateTimeParseException e) {
-            return fail(row, "Date", "must be a valid date in yyyy-MM-dd HH:mm:ss format.", errors);
+        String normalized = normalizeDate(value);
+        for (DateTimeFormatter format : DATE_FORMATS) {
+            try {
+                return LocalDateTime.parse(normalized, format);
+            } catch (DateTimeParseException ignored) {
+                // Try the next accepted format.
+            }
         }
+        return fail(row, "Date",
+                "must be a valid date in yyyy-MM-dd HH:mm[:ss] or dd/MM/yy(yy) HH:mm[:ss] / h:mm[:ss] a.m./p.m. format (day/month/year).",
+                errors);
+    }
+
+    /** "25/11/2026  3:58:00 p.m." or "5/1/2026 3:58\u00A0a.\u00A0m." → "25/11/2026 3:58:00 PM". */
+    private static String normalizeDate(String value) {
+        String collapsed = WHITESPACE.matcher(value).replaceAll(" ").trim();
+        return MERIDIEM.matcher(collapsed)
+                .replaceFirst(match -> " " + match.group(1).toUpperCase(Locale.ROOT) + "M");
     }
 
     /**

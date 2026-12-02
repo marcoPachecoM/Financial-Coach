@@ -230,6 +230,56 @@ class CsvImportTest extends ApiIntegrationTest {
         }
 
         @Test
+        void acceptsDayFirstTwelveHourDatesWithAmPmVariants() throws Exception {
+            upload(alice, HEADER + """
+                    Expense,25/11/2026  3:58:00 p.m.,3:58,Gasolinera,500,Car,,Debit card,
+                    Expense,5/1/2026 12:00:00 a. m.,00:00,Midnight,10,Other,,Debit card,
+                    Expense,05/01/2026 12:30:00\u00A0p.\u00A0m.,12:30,Lunch,120,Food,,Debit card,
+                    Expense,25/11/2026 07:05:09 AM,07:05,Coffee,45,Drink,,Debit card,
+                    Expense,25/11/26 15:58,15:58,Engigas,-232.5,Utilities,Gas,Debit card,
+                    Expense,25/11/26 3:59 p.m.,15:59,Oxxo,35,Snacks,,Debit card,
+                    Expense,2026-11-25 16:00,16:00,Bakery,60,Food,,Debit card,
+                    """)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.records_imported").value(7));
+
+            assertThat(jdbc.queryForList(
+                    "SELECT datetime FROM transactions WHERE account_id = ? ORDER BY datetime, name",
+                    java.sql.Timestamp.class, aliceCard))
+                    .containsExactly(
+                            java.sql.Timestamp.valueOf("2026-01-05 00:00:00"),
+                            java.sql.Timestamp.valueOf("2026-01-05 12:30:00"),
+                            java.sql.Timestamp.valueOf("2026-11-25 07:05:09"),
+                            java.sql.Timestamp.valueOf("2026-11-25 15:58:00"),
+                            java.sql.Timestamp.valueOf("2026-11-25 15:58:00"),
+                            java.sql.Timestamp.valueOf("2026-11-25 15:59:00"),
+                            java.sql.Timestamp.valueOf("2026-11-25 16:00:00"));
+
+            // Re-importing the same row in yyyy-MM-dd HH:mm:ss format produces the same fingerprint.
+            upload(alice, HEADER + "Expense,2026-11-25 15:58:00,15:58,Gasolinera,500,Car,,Debit card,\n")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.records_imported").value(0))
+                    .andExpect(jsonPath("$.records_duplicated").value(1));
+        }
+
+        @Test
+        void rejectsInvalidDayFirstTwelveHourDates() throws Exception {
+            upload(alice, HEADER + """
+                    Expense,31/02/2026 3:58:00 p.m.,,Impossible day,10,Other,,Debit card,
+                    Expense,31/02/26 15:58,,Impossible 2-digit year day,10,Other,,Debit card,
+                    Expense,25/11/2026 13:58:00 p.m.,,Hour over 12,10,Other,,Debit card,
+                    Expense,11/25/26 15:58,,Month-first rejected,10,Other,,Debit card,
+                    """)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("CSV_INVALID_ROWS"))
+                    .andExpect(jsonPath("$.errors", hasSize(4)))
+                    .andExpect(jsonPath("$.errors[0].field").value("Date"))
+                    .andExpect(jsonPath("$.errors[1].field").value("Date"))
+                    .andExpect(jsonPath("$.errors[2].field").value("Date"))
+                    .andExpect(jsonPath("$.errors[3].field").value("Date"));
+        }
+
+        @Test
         void acceptsExcelByteOrderMarkAndCrlfLineEndings() throws Exception {
             String csv = "\uFEFF" + HEADER.replace("\n", "\r\n")
                     + "Expense,2026-01-02 13:35:00,,La tiendita,100,Food,,Debit card,\r\n";
