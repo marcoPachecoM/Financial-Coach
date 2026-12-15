@@ -277,6 +277,11 @@ class CopilotToolsTest extends ApiIntegrationTest {
     }
 
     @Test
+    void categoryGroupParamDescriptionListsAllCategoryGroups() {
+        assertThat(CopilotTools.CATEGORY_GROUP_PARAM_DESCRIPTION).contains(CopilotTools.GROUPS);
+    }
+
+    @Test
     void toolsNeverReadAnotherUsersAccount() {
         TestUser other = users.create("other@example.com", user.role(), true);
         CopilotTools foreign = toolsFor(other, accountId);

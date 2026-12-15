@@ -440,7 +440,7 @@ paths:
       operationId: listAccounts
       responses:
         "200":
-          description: Accounts owned by the caller, sorted by name.
+          description: Accounts owned by the caller, favorites first, then sorted by name.
           content:
             application/json:
               schema:

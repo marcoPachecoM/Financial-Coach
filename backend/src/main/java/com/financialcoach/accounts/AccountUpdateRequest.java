@@ -24,8 +24,8 @@ final class AccountUpdateRequest {
     private String monthlyBudget;
     private boolean monthlyBudgetProvided;
 
-    private Boolean isFavorite;
-    private boolean isFavoriteProvided;
+    private Boolean favorite;
+    private boolean favoriteProvided;
 
     @JsonProperty("name")
     void setName(String name) {
@@ -40,9 +40,9 @@ final class AccountUpdateRequest {
     }
 
     @JsonProperty("is_favorite")
-    void setIsFavorite(Boolean isFavorite) {
-        this.isFavorite = isFavorite;
-        this.isFavoriteProvided = true;
+    void setFavorite(Boolean favorite) {
+        this.favorite = favorite;
+        this.favoriteProvided = true;
     }
 
     String name() {
@@ -61,15 +61,15 @@ final class AccountUpdateRequest {
         return monthlyBudgetProvided;
     }
 
-    Boolean isFavorite() {
-        return isFavorite;
+    Boolean favorite() {
+        return favorite;
     }
 
-    boolean isFavoriteProvided() {
-        return isFavoriteProvided;
+    boolean favoriteProvided() {
+        return favoriteProvided;
     }
 
     boolean hasNoChanges() {
-        return !nameProvided && !monthlyBudgetProvided && !isFavoriteProvided;
+        return !nameProvided && !monthlyBudgetProvided && !favoriteProvided;
     }
 }

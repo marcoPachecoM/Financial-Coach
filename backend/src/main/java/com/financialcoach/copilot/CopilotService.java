@@ -68,7 +68,8 @@ public class CopilotService {
     /** Answer given when the model calls a tool that does not exist (Spring AI throws). */
     private static final String UNKNOWN_TOOL_ANSWER =
             "I can't answer that yet. I can tell you your totals, spending by category, "
-                    + "search transactions by merchant or tag, spending by tag, your budget and your recurring charges.";
+                    + "largest transactions, search transactions by merchant or tag, spending by tag, "
+                    + "your budget and your recurring charges.";
 
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
