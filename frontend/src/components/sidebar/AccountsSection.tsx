@@ -11,6 +11,7 @@ interface AccountsSectionProps {
   loading: boolean;
   onSelect: (accountId: string) => void;
   onEdit: (account: Account) => void;
+  onToggleFavorite: (account: Account) => void;
   onCreate: () => void;
 }
 
@@ -43,6 +44,7 @@ export const AccountsSection: React.FC<AccountsSectionProps> = ({
   loading,
   onSelect,
   onEdit,
+  onToggleFavorite,
   onCreate,
 }) => (
   <div>
@@ -70,48 +72,71 @@ export const AccountsSection: React.FC<AccountsSectionProps> = ({
         return (
           <li key={account.id}>
             <div
-              role="button"
-              tabIndex={0}
-              onClick={() => onSelect(account.id)}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(account.id)}
-              className={`group rounded-xl px-3 py-2.5 border transition-all cursor-pointer ${
+              className={`group relative rounded-xl border transition-all ${
                 active ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-transparent hover:bg-slate-50 hover:border-slate-200'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className={`text-sm font-semibold truncate ${active ? 'text-emerald-900' : 'text-slate-800'}`}>
+              <button
+                type="button"
+                onClick={() => onSelect(account.id)}
+                aria-current={active ? 'true' : undefined}
+                className="w-full text-left px-3 py-2.5 rounded-xl cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                <p className={`text-sm font-semibold truncate pr-12 ${active ? 'text-emerald-900' : 'text-slate-800'}`}>
                   {account.name}
                 </p>
+
+                {usage ? (
+                  <>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      <strong className="text-slate-900">{formatCurrency(usage.spent)}</strong>
+                      {usage.budget !== null ? ` of ${formatCurrency(usage.budget)}` : ' this month'}
+                    </p>
+                    {usage.budget !== null && (
+                      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1.5">
+                        <div className={`h-full rounded-full ${BAR[usage.status]}`} style={{ width: `${width}%` }} />
+                      </div>
+                    )}
+                    <p className="text-[10px] font-mono mt-1">
+                      <Comparison current={usage.spent} previous={info.previousSpent} />
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-slate-400 mt-0.5">{loading ? 'Loading...' : '—'}</p>
+                )}
+              </button>
+
+              <div className="absolute top-2.5 right-3 flex items-center gap-0.5">
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(account);
-                  }}
-                  title="Edit account"
-                  className="p-0.5 rounded text-slate-300 hover:text-emerald-600 opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                  type="button"
+                  onClick={() => onToggleFavorite(account)}
+                  title={account.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
+                  aria-label={account.isFavorite ? `Remove ${account.name} from favorites` : `Pin ${account.name} as favorite`}
+                  aria-pressed={account.isFavorite}
+                  className={`p-0.5 rounded transition-opacity cursor-pointer ${
+                    account.isFavorite
+                      ? 'text-amber-500 hover:text-amber-600 opacity-100'
+                      : 'text-slate-300 hover:text-amber-500 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100'
+                  }`}
                 >
-                  <span className="material-symbols-outlined !text-[16px]">edit</span>
+                  <span
+                    aria-hidden="true"
+                    className="material-symbols-outlined !text-[16px]"
+                    style={account.isFavorite ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                  >
+                    star
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEdit(account)}
+                  title="Edit account"
+                  aria-label={`Edit ${account.name}`}
+                  className="p-0.5 rounded text-slate-300 hover:text-emerald-600 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined !text-[16px]">edit</span>
                 </button>
               </div>
-
-              {usage ? (
-                <>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
-                    <strong className="text-slate-900">{formatCurrency(usage.spent)}</strong>
-                    {usage.budget !== null ? ` of ${formatCurrency(usage.budget)}` : ' this month'}
-                  </p>
-                  {usage.budget !== null && (
-                    <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1.5">
-                      <div className={`h-full rounded-full ${BAR[usage.status]}`} style={{ width: `${width}%` }} />
-                    </div>
-                  )}
-                  <p className="text-[10px] font-mono mt-1">
-                    <Comparison current={usage.spent} previous={info.previousSpent} />
-                  </p>
-                </>
-              ) : (
-                <p className="text-[11px] text-slate-400 mt-0.5">{loading ? 'Loading...' : '—'}</p>
-              )}
             </div>
           </li>
         );

@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class MigrationsTest {
 
-    private static final int EXPECTED_VERSIONED_MIGRATIONS = 13;
+    private static final int EXPECTED_VERSIONED_MIGRATIONS = 14;
 
     @Autowired
     private JdbcTemplate jdbc;

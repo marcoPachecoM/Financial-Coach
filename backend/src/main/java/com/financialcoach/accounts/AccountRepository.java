@@ -13,7 +13,7 @@ import org.springframework.data.repository.query.Param;
  */
 interface AccountRepository extends JpaRepository<Account, UUID> {
 
-    @Query("select a from Account a where a.userId = :userId order by lower(a.name)")
+    @Query("select a from Account a where a.userId = :userId order by a.isFavorite desc, lower(a.name)")
     List<Account> findAllOwnedBy(@Param("userId") UUID userId);
 
     @Query("select a from Account a where a.id = :id and a.userId = :userId")

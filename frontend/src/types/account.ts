@@ -3,4 +3,5 @@ export interface Account {
   name: string;
   /** null when the account has no monthly budget. */
   monthlyBudget: number | null;
+  isFavorite: boolean;
 }

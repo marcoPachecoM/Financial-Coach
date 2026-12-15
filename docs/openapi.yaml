@@ -440,7 +440,7 @@ paths:
       operationId: listAccounts
       responses:
         "200":
-          description: Accounts owned by the caller, sorted by name.
+          description: Accounts owned by the caller, favorites first, then sorted by name.
           content:
             application/json:
               schema:
@@ -1877,7 +1877,7 @@ components:
       description: |
         A money container of the user (debit card, cash, savings...). Replaces
         the former `Connection`. Transactions always belong to one account.
-      required: [id, name, monthly_budget, created_at, updated_at]
+      required: [id, name, monthly_budget, is_favorite, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name:
@@ -1890,6 +1890,10 @@ components:
             - type: "null"
           description: Spending limit per calendar month. `null` means no budget.
           example: "5000.00"
+        is_favorite:
+          type: boolean
+          description: Pinned accounts appear first in `GET /accounts`.
+          example: false
         created_at:
           type: string
           format: date-time
@@ -1924,6 +1928,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/PositiveMoney"
             - type: "null"
+        is_favorite:
+          type: boolean
+          description: Pin or unpin the account at the top of the list.
 
     BudgetUsage:
       type: object

@@ -9,6 +9,7 @@ export interface ApiAccount {
   id: string;
   name: string;
   monthly_budget: string | null;
+  is_favorite: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -142,6 +142,30 @@ class CopilotToolsTest extends ApiIntegrationTest {
     }
 
     @Test
+    void largestTransactionsOrdersByAbsoluteAmountAndFiltersByTypeAndGroup() {
+        String expenses = tools.largestTransactions(SEP_1, LocalDate.of(2026, 10, 31), "EXPENSE", null, null);
+        assertThat(expenses).isEqualTo("""
+                Top 4 largest transactions:
+                2026-09-15 | EXPENSE | Uber Eats | 320.50 | Food
+                2026-09-12 | EXPENSE | Netflix | 199.00 | Entertainment / Streaming
+                2026-09-05 | EXPENSE | Cinemex | 150.00 | Entertainment / Movies
+                2026-10-02 | EXPENSE | Uber | 80.00 | Travel""");
+
+        // Without type filter, income is ordered by absolute amount too.
+        assertThat(tools.largestTransactions(SEP_1, SEP_30, null, null, null))
+                .startsWith("Top 4 largest transactions:\n2026-09-30 | INCOME | ACME payroll | 25000.00 | Salary");
+
+        assertThat(tools.largestTransactions(SEP_1, SEP_30, "EXPENSE", "Entertainment", null))
+                .isEqualTo("""
+                        Top 2 largest transactions:
+                        2026-09-12 | EXPENSE | Netflix | 199.00 | Entertainment / Streaming
+                        2026-09-05 | EXPENSE | Cinemex | 150.00 | Entertainment / Movies""");
+
+        assertThat(tools.largestTransactions(SEP_1, SEP_30, "TRANSFER", null, null))
+                .isEqualTo("Unknown transaction type 'TRANSFER'. Valid types: EXPENSE, INCOME.");
+    }
+
+    @Test
     void anUnknownTagListsTheTagsOfThisAccountOnly() {
         tag("Trip Cancun", "Uber Eats", "Uber");
         tag("work", "Netflix");
@@ -253,11 +277,18 @@ class CopilotToolsTest extends ApiIntegrationTest {
     }
 
     @Test
+    void categoryGroupParamDescriptionListsAllCategoryGroups() {
+        assertThat(CopilotTools.CATEGORY_GROUP_PARAM_DESCRIPTION).contains(CopilotTools.GROUPS);
+    }
+
+    @Test
     void toolsNeverReadAnotherUsersAccount() {
         TestUser other = users.create("other@example.com", user.role(), true);
         CopilotTools foreign = toolsFor(other, accountId);
 
         assertThatThrownBy(() -> foreign.summary(SEP_1, SEP_30)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> foreign.largestTransactions(SEP_1, SEP_30, null, null, null))
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(foreign::recurringCharges).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(foreign::monthForecast).isInstanceOf(NotFoundException.class);
     }

@@ -8,6 +8,7 @@ export const toAccount = (account: ApiAccount): Account => ({
   id: account.id,
   name: account.name,
   monthlyBudget: toNumberOrNull(account.monthly_budget),
+  isFavorite: account.is_favorite,
 });
 
 export const getAccounts = async (): Promise<Account[]> => {
@@ -25,11 +26,12 @@ export const createAccount = async (name: string, monthlyBudget: number | null):
 /** Only the fields given are changed; monthlyBudget null removes the budget. */
 export const updateAccount = async (
   accountId: string,
-  changes: { name?: string; monthlyBudget?: number | null },
+  changes: { name?: string; monthlyBudget?: number | null; isFavorite?: boolean },
 ): Promise<Account> => {
   const res = await api.patch<ApiAccount>(`/accounts/${accountId}`, {
     ...(changes.name !== undefined ? { name: changes.name } : {}),
     ...(changes.monthlyBudget !== undefined ? { monthly_budget: budgetValue(changes.monthlyBudget) } : {}),
+    ...(changes.isFavorite !== undefined ? { is_favorite: changes.isFavorite } : {}),
   });
   return toAccount(res.data);
 };

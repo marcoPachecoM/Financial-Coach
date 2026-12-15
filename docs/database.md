@@ -68,6 +68,7 @@ erDiagram
         uuid user_id FK
         varchar name "unique per user, case-insensitive"
         numeric monthly_budget "null = no budget"
+        boolean is_favorite "pinned first"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -222,6 +223,7 @@ These are business rules from the contract that PostgreSQL itself guarantees, ev
 - **`import_batches`** keeps one row per upload, for auditing and a future "undo import".
 - **`merchant_category_cache` is shared** by all users, so a merchant is sent to the LLM only once. Only LLM answers are written to it (with `INSERT ... ON CONFLICT DO NOTHING`, so two imports of the same new merchant do not collide).
 - **Corrections are per user** (V13, `user_merchant_categories`): the group a user chooses or changes for a merchant applies to their next transactions of it, before the shared cache. Writing corrections to the shared cache would let one user change everyone's categorization.
+- **Favorite accounts** (V14, `accounts.is_favorite`): defaults to `false`; pinned accounts are listed first by `GET /accounts` (`is_favorite desc, lower(name)`).
 - **Recurring transactions create their occurrences automatically** (V8). A daily job (and one run at startup) inserts each due occurrence as a transaction with `source = RECURRING`. `next_due_date` only moves forward, so an occurrence the user deleted is not created again. Due dates are always computed from `start_date` (January 31 → February 28 → March 31).
 - **A real charge replaces the automatic one.** When a CSV row matches a rule (same account, type and merchant, within a few days of a due date), the generated transaction is soft-deleted and the CSV row takes its place, with the real amount. `ux_transactions_recurrence` excludes deleted rows so the two can coexist. This avoids counting a subscription twice and lets the alerts detect price changes.
 - **Tags belong to a user** (V9): `tags` holds each user's labels and `transaction_tags` links them to transactions (many to many). Names are compared ignoring case, so "Work" and "work" are one tag, spelled as first created. The application checks that a transaction only gets tags of its own user. A tag that no active transaction uses stays in the table but is not listed by `GET /tags`; deleting a transaction or a user removes its links (`ON DELETE CASCADE`). New tags are inserted with `ON CONFLICT DO NOTHING`, so two requests creating the same tag at once both get it instead of one failing on the unique index. Recurring rules have no tags of their own: each new occurrence copies the tags of the latest occurrence, and a CSV charge that replaces a generated occurrence keeps its tags.

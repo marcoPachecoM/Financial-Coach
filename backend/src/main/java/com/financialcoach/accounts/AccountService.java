@@ -67,7 +67,7 @@ public class AccountService {
         return new ResolvedAccounts(idsByKey, created);
     }
 
-    /** For other modules: id → name of every account of the user, ordered by name. */
+    /** For other modules: id → name of every account of the user, favorites first, then ordered by name. */
     @Transactional(readOnly = true)
     public Map<UUID, String> namesOf(UUID userId) {
         Map<UUID, String> names = new LinkedHashMap<>();
@@ -122,6 +122,12 @@ public class AccountService {
         if (request.monthlyBudgetProvided()) {
             account.changeMonthlyBudget(
                     request.monthlyBudget() == null ? null : Money.parse(request.monthlyBudget()));
+        }
+        if (request.favoriteProvided()) {
+            if (request.favorite() == null) {
+                throw new ValidationException("is_favorite", "must not be null");
+            }
+            account.changeFavorite(request.favorite());
         }
         return saveCheckingNameConflict(account);
     }

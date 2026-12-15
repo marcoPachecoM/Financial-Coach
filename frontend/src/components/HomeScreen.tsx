@@ -47,7 +47,7 @@ import {
   useActivitySpan,
   useDailyTotals,
 } from "../hooks/useDashboardData";
-import { updateMonthlyBudget } from "../services/accounts";
+import { updateAccount, updateMonthlyBudget } from "../services/accounts";
 import { getErrorMessage } from "../services/errors";
 import { deleteRecurring, makeRecurring, stopRecurring } from "../services/recurring";
 import { deleteTransaction } from "../services/transactions";
@@ -301,6 +301,18 @@ export const HomeScreen: React.FC = () => {
     copilot.say(created ? `Created the account ${account.name}.` : `Saved the account ${account.name}.`);
   };
 
+  const handleToggleFavoriteAccount = async (account: Account) => {
+    if (selectedAccountId === null && accountId !== null) {
+      setSelectedAccountId(accountId);
+    }
+    try {
+      await updateAccount(account.id, { isFavorite: !account.isFavorite });
+      accounts.refetch();
+    } catch {
+      // Keep the current list if the request fails; the next refetch reconciles it.
+    }
+  };
+
   const handleSaveBudget = async (monthlyBudget: number | null) => {
     if (!accountId) return;
     try {
@@ -340,6 +352,7 @@ export const HomeScreen: React.FC = () => {
         loadingAccounts={accounts.loading || spending.loading}
         onSelectAccount={selectAccount}
         onEditAccount={(account) => setAccountModal({ open: true, account })}
+        onToggleFavoriteAccount={handleToggleFavoriteAccount}
         onCreateAccount={() => setAccountModal({ open: true, account: null })}
         goalsNeedingAttention={goalsNeedingAttention}
       />
