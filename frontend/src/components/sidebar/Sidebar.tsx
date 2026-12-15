@@ -19,6 +19,7 @@ interface SidebarProps {
   loadingAccounts: boolean;
   onSelectAccount: (accountId: string) => void;
   onEditAccount: (account: Account) => void;
+  onToggleFavoriteAccount: (account: Account) => void;
   onCreateAccount: () => void;
   /** Goals behind or overdue: a badge on the Goals item (the dashboard stays as it is). */
   goalsNeedingAttention: number;
@@ -42,6 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   loadingAccounts,
   onSelectAccount,
   onEditAccount,
+  onToggleFavoriteAccount,
   onCreateAccount,
   goalsNeedingAttention,
 }) => {
@@ -95,14 +97,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <li key={account.id}>
           <button
             onClick={() => onSelectAccount(account.id)}
-            title={account.name}
-            className={`w-full aspect-square rounded-xl text-sm font-bold flex items-center justify-center cursor-pointer ${
+            title={account.isFavorite ? `${account.name} ★` : account.name}
+            className={`relative w-full aspect-square rounded-xl text-sm font-bold flex items-center justify-center cursor-pointer ${
               account.id === activeAccountId
                 ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
                 : 'text-slate-500 hover:bg-slate-100'
             }`}
           >
             {account.name.charAt(0).toUpperCase()}
+            {account.isFavorite && (
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined !text-[11px] text-amber-500 absolute top-1 right-1"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                star
+              </span>
+            )}
           </button>
         </li>
       ))}
@@ -118,6 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onCloseMobile();
       }}
       onEdit={onEditAccount}
+      onToggleFavorite={onToggleFavoriteAccount}
       onCreate={onCreateAccount}
     />
   );

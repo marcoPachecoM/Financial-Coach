@@ -11,6 +11,7 @@ interface AccountsSectionProps {
   loading: boolean;
   onSelect: (accountId: string) => void;
   onEdit: (account: Account) => void;
+  onToggleFavorite: (account: Account) => void;
   onCreate: () => void;
 }
 
@@ -43,6 +44,7 @@ export const AccountsSection: React.FC<AccountsSectionProps> = ({
   loading,
   onSelect,
   onEdit,
+  onToggleFavorite,
   onCreate,
 }) => (
   <div>
@@ -78,20 +80,47 @@ export const AccountsSection: React.FC<AccountsSectionProps> = ({
                 active ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-transparent hover:bg-slate-50 hover:border-slate-200'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-1.5">
                 <p className={`text-sm font-semibold truncate ${active ? 'text-emerald-900' : 'text-slate-800'}`}>
                   {account.name}
                 </p>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(account);
-                  }}
-                  title="Edit account"
-                  className="p-0.5 rounded text-slate-300 hover:text-emerald-600 opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined !text-[16px]">edit</span>
-                </button>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(account);
+                    }}
+                    title={account.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
+                    aria-label={account.isFavorite ? `Remove ${account.name} from favorites` : `Pin ${account.name} as favorite`}
+                    aria-pressed={account.isFavorite}
+                    className={`p-0.5 rounded transition-opacity cursor-pointer ${
+                      account.isFavorite
+                        ? 'text-amber-500 hover:text-amber-600 opacity-100'
+                        : 'text-slate-300 hover:text-amber-500 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="material-symbols-outlined !text-[16px]"
+                      style={account.isFavorite ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                    >
+                      star
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(account);
+                    }}
+                    title="Edit account"
+                    aria-label={`Edit ${account.name}`}
+                    className="p-0.5 rounded text-slate-300 hover:text-emerald-600 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                  >
+                    <span aria-hidden="true" className="material-symbols-outlined !text-[16px]">edit</span>
+                  </button>
+                </div>
               </div>
 
               {usage ? (

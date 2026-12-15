@@ -34,6 +34,9 @@ class Account {
     @Column(precision = 14, scale = 2)
     private BigDecimal monthlyBudget;
 
+    @Column(nullable = false)
+    private boolean isFavorite;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -61,6 +64,10 @@ class Account {
         this.monthlyBudget = newBudget;
     }
 
+    void changeFavorite(boolean favorite) {
+        this.isFavorite = favorite;
+    }
+
     UUID getId() {
         return id;
     }
@@ -75,6 +82,10 @@ class Account {
 
     BigDecimal getMonthlyBudget() {
         return monthlyBudget;
+    }
+
+    boolean isFavorite() {
+        return isFavorite;
     }
 
     Instant getCreatedAt() {

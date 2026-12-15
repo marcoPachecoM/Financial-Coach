@@ -52,6 +52,7 @@ class AccountControllerTest extends ApiIntegrationTest {
                     .andExpect(jsonPath("$.id").exists())
                     .andExpect(jsonPath("$.name").value("Debit card"))
                     .andExpect(jsonPath("$.monthly_budget").value("5000.00"))
+                    .andExpect(jsonPath("$.is_favorite").value(false))
                     .andExpect(jsonPath("$.created_at").value(matchesPattern(UTC_INSTANT)))
                     .andExpect(jsonPath("$.updated_at").value(matchesPattern(UTC_INSTANT)));
         }
@@ -168,6 +169,29 @@ class AccountControllerTest extends ApiIntegrationTest {
         }
 
         @Test
+        void listsFavoriteAccountsFirstThenAlphabetically() throws Exception {
+            String savings = createAccount(alice, "Savings");
+            createAccount(alice, "cash");
+            String debit = createAccount(alice, "Debit card");
+            String malu = createAccount(alice, "Malu");
+
+            patchAccount(alice, savings, "{\"is_favorite\": true}").andExpect(status().isOk());
+            patchAccount(alice, malu, "{\"is_favorite\": true}").andExpect(status().isOk());
+
+            mvc.perform(get(ACCOUNTS).with(as(alice)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].name", contains("Malu", "Savings", "cash", "Debit card")))
+                    .andExpect(jsonPath("$[*].is_favorite", contains(true, true, false, false)));
+
+            patchAccount(alice, debit, "{\"is_favorite\": true}").andExpect(status().isOk());
+            patchAccount(alice, savings, "{\"is_favorite\": false}").andExpect(status().isOk());
+
+            mvc.perform(get(ACCOUNTS).with(as(alice)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].name", contains("Debit card", "Malu", "cash", "Savings")));
+        }
+
+        @Test
         void listIsEmptyForNewUser() throws Exception {
             mvc.perform(get(ACCOUNTS).with(as(alice)))
                     .andExpect(status().isOk())
@@ -277,6 +301,32 @@ class AccountControllerTest extends ApiIntegrationTest {
             patchAccount(alice, accountId, "{}")
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
+        @Test
+        void togglesFavoriteWithoutChangingOtherFields() throws Exception {
+            patchAccount(alice, accountId, """
+                    {"is_favorite": true}
+                    """)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.name").value("Debit card"))
+                    .andExpect(jsonPath("$.monthly_budget").value("5000.00"))
+                    .andExpect(jsonPath("$.is_favorite").value(true));
+
+            patchAccount(alice, accountId, """
+                    {"is_favorite": false}
+                    """)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.is_favorite").value(false));
+        }
+
+        @Test
+        void rejectsNullFavorite() throws Exception {
+            patchAccount(alice, accountId, """
+                    {"is_favorite": null}
+                    """)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("is_favorite"));
         }
 
         @Test

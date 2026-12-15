@@ -270,6 +270,23 @@ interface TransactionRepository extends JpaRepository<Transaction, UUID> {
                                   @Param("pattern") String pattern, @Param("groups") Collection<CategoryGroup> groups,
                                   @Param("anyTag") boolean anyTag, @Param("tagKey") String tagKey);
 
+    /** Largest transactions matching the copilot's filters, ordered by absolute amount descending. */
+    @Query("""
+            select t from Transaction t
+            where t.userId = :userId and t.accountId = :accountId
+              and t.occurredAt >= :from and t.occurredAt < :to
+              and t.type in :types
+              and t.categoryGroup in :groups
+              and (:anyTag = true or exists (select 1 from t.tags g where lower(g.name) = :tagKey))
+            order by abs(t.amount) desc, t.occurredAt desc, t.id desc
+            """)
+    List<Transaction> searchLargest(@Param("userId") UUID userId, @Param("accountId") UUID accountId,
+                                    @Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                    @Param("types") Collection<TransactionType> types,
+                                    @Param("groups") Collection<CategoryGroup> groups,
+                                    @Param("anyTag") boolean anyTag, @Param("tagKey") String tagKey,
+                                    Pageable pageable);
+
     /** Expenses per tag in the period, largest first (a transaction counts once for each of its tags). */
     @Query("""
             select new com.financialcoach.transactions.TagTotal(g.name, count(t), sum(t.amount))

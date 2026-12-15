@@ -29,6 +29,7 @@ import com.financialcoach.transactions.RecurringOverview.UpcomingCharge;
 import com.financialcoach.transactions.RecurringReport;
 import com.financialcoach.transactions.RecurringRuleSummary;
 import com.financialcoach.transactions.TagTotal;
+import com.financialcoach.transactions.TransactionLine;
 import com.financialcoach.transactions.TransactionSearch;
 import com.financialcoach.transactions.TransactionStatistics;
 import com.financialcoach.transactions.TransactionTotals;
@@ -154,12 +155,76 @@ class CopilotTools {
                 money(result.incomeTotal()), result.incomeCount(),
                 result.matches() > result.latest().size() ? " Newest %d:".formatted(result.latest().size()) : "");
         String rows = result.latest().stream()
-                .map(t -> "%s | %s | %s | %s | %s%s".formatted(t.date(), t.type(), t.name(), money(t.amount()),
-                        t.categoryGroup().label() + (t.category() == null ? "" : " / " + t.category()),
-                        t.tags().isEmpty() ? "" : " | " + t.tags().stream().map(name -> "#" + name)
-                                .collect(Collectors.joining(" "))))
+                .map(CopilotTools::formatRow)
                 .collect(Collectors.joining("\n"));
         return header + "\n" + rows;
+    }
+
+    @Tool(description = """
+            Largest transactions of the account between two dates (inclusive) or over the whole
+            history when both dates are omitted, ordered from largest amount to smallest (up to 20).
+            Use it for "largest/biggest transactions or expenses" questions.""")
+    String largestTransactions(
+            @ToolParam(description = "Start date, yyyy-MM-dd. Omit both dates for the whole history.",
+                    required = false) LocalDate startDate,
+            @ToolParam(description = "End date (inclusive), yyyy-MM-dd. Omit both dates for the whole history.",
+                    required = false) LocalDate endDate,
+            @ToolParam(description = "Transaction type: EXPENSE or INCOME. Omit for both (use EXPENSE for spending).",
+                    required = false) String type,
+            @ToolParam(description = "Exact category group (Utilities, Others, Household, Entertainment, Services, "
+                    + "Electronics, Food, Education, Pet, Employer, Travel, Health, Snacks, Drink, Shopping, Personal, "
+                    + "House, Bebida, Other, Higiene personal, Gift, Car, Aseo personal, Currencies, Home, Salary). "
+                    + "Omit for all groups.",
+                    required = false) String categoryGroup,
+            @ToolParam(description = "Exact tag, e.g. trip-cancun (with or without #). Omit for any tag.",
+                    required = false) String tag) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            return "Invalid range: startDate is after endDate.";
+        }
+        TransactionType parsedType = null;
+        if (type != null && !type.isBlank()) {
+            parsedType = switch (type.strip().toUpperCase(Locale.ROOT)) {
+                case "EXPENSE" -> TransactionType.EXPENSE;
+                case "INCOME" -> TransactionType.INCOME;
+                default -> null;
+            };
+            if (parsedType == null) {
+                return "Unknown transaction type '%s'. Valid types: EXPENSE, INCOME.".formatted(type);
+            }
+        }
+        Optional<CategoryGroup> group = Optional.empty();
+        if (categoryGroup != null && !categoryGroup.isBlank()) {
+            group = findGroup(categoryGroup);
+            if (group.isEmpty()) {
+                return "Unknown category group '%s'. Valid groups: %s.".formatted(categoryGroup, GROUPS);
+            }
+        }
+        boolean byTag = tag != null && !tag.isBlank();
+        if (byTag) {
+            List<String> tags = statistics.tagNames(userId, accountId);
+            String wanted = normalizeTag(tag);
+            if (tags.stream().noneMatch(name -> normalizeTag(name).equals(wanted))) {
+                return tags.isEmpty()
+                        ? "Unknown tag '%s'. This account has no tagged transactions.".formatted(tag)
+                        : "Unknown tag '%s'. Tags of this account: %s.".formatted(tag,
+                                String.join(", ", tags.subList(0, Math.min(MAX_TAGS_LISTED, tags.size()))));
+            }
+        }
+
+        List<TransactionLine> rows = statistics.largest(userId, accountId, DateRange.between(startDate, endDate),
+                parsedType, group.orElse(null), byTag ? tag : null, SEARCH_LIMIT);
+        if (rows.isEmpty()) {
+            return "No matching transactions.";
+        }
+        return "Top %d largest transactions:\n%s".formatted(rows.size(),
+                rows.stream().map(CopilotTools::formatRow).collect(Collectors.joining("\n")));
+    }
+
+    private static String formatRow(TransactionLine t) {
+        return "%s | %s | %s | %s | %s%s".formatted(t.date(), t.type(), t.name(), money(t.amount()),
+                t.categoryGroup().label() + (t.category() == null ? "" : " / " + t.category()),
+                t.tags().isEmpty() ? "" : " | " + t.tags().stream().map(name -> "#" + name)
+                        .collect(Collectors.joining(" ")));
     }
 
     @Tool(description = """

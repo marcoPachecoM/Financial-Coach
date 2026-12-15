@@ -123,6 +123,12 @@ public class AccountService {
             account.changeMonthlyBudget(
                     request.monthlyBudget() == null ? null : Money.parse(request.monthlyBudget()));
         }
+        if (request.isFavoriteProvided()) {
+            if (request.isFavorite() == null) {
+                throw new ValidationException("is_favorite", "must not be null");
+            }
+            account.changeFavorite(request.isFavorite());
+        }
         return saveCheckingNameConflict(account);
     }
 

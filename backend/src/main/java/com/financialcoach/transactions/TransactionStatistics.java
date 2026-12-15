@@ -118,6 +118,27 @@ public class TransactionStatistics {
         return new TransactionSearch(expenses.count(), expenses.sum(), income.count(), income.sum().negate(), latest);
     }
 
+    /**
+     * Largest transactions matching the filters, by absolute amount descending. Passing {@code null}
+     * for {@code type}, {@code categoryGroup} or {@code tag} matches all.
+     */
+    @Transactional(readOnly = true)
+    public List<TransactionLine> largest(UUID userId, UUID accountId, DateRange range, TransactionType type,
+                                         CategoryGroup categoryGroup, String tag, int limit) {
+        accountService.requireOwned(userId, accountId);
+        Collection<TransactionType> types = type == null
+                ? Arrays.asList(TransactionType.values())
+                : Set.of(type);
+        Collection<CategoryGroup> groups = categoryGroup == null
+                ? Arrays.asList(CategoryGroup.values())
+                : Set.of(categoryGroup);
+        String tagKey = tag == null ? "" : TagService.key(tag);
+        boolean anyTag = tagKey.isEmpty();
+        return transactions.searchLargest(userId, accountId, range.from(), range.to(), types, groups,
+                        anyTag, tagKey, PageRequest.of(0, limit))
+                .stream().map(TransactionLine::from).toList();
+    }
+
     /** Expenses per tag in the range, largest first. */
     @Transactional(readOnly = true)
     public List<TagTotal> tagTotals(UUID userId, UUID accountId, DateRange range) {
