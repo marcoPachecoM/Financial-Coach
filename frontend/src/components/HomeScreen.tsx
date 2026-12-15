@@ -302,6 +302,9 @@ export const HomeScreen: React.FC = () => {
   };
 
   const handleToggleFavoriteAccount = async (account: Account) => {
+    if (selectedAccountId === null && accountId !== null) {
+      setSelectedAccountId(accountId);
+    }
     try {
       await updateAccount(account.id, { isFavorite: !account.isFavorite });
       accounts.refetch();
